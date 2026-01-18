@@ -1,0 +1,7 @@
+[Unit]
+Description=DBB Daily 30d Grid Backtest
+
+[Service]
+Type=oneshot
+WorkingDirectory=/home/donbkim/project/auto_trading
+ExecStart=/home/donbkim/project/auto_trading/.venv/bin/python -m src.dbband.run_daily_grid

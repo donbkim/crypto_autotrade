@@ -1,0 +1,64 @@
+run:
+  data_path: "./cache/BTCUSDT_1h.csv"   # 기존 캐시 CSV 경로 (열: timestamp,open,high,low,close,volume)
+  symbol: "BTCUSDT"
+  timeframe: "1h"                       # 1m/5m/15m/1h/4h/1d 등 라벨용
+  strategy: "mean_reversion"            # mean_reversion | breakout
+  allow_short: false                     # true면 숏도 허용
+  initial_cash: 1000000                    # KRW 등 기준
+  risk_per_trade: 1.0                    # % of equity per 트레이드
+  fee_bps: 10                            # 왕복 아님, 체결마다 부과(bps)
+  slippage_bps: 5                        # 체결 슬리피지(bps)
+  history_window_minutes: 1440           # 차트/전략용 히스토리 길이 (분)
+  bb_period: 20
+  bb_std: 2.0
+  ma_period: 50                          # 중앙선 외에 별도 MA
+  require_ma_trending_up: true           # EMA 기울기 양수 조건 적용 여부
+  exit_at_mid: true                      # mean_reversion용: 중단선에서 익절
+  plot: true                             # PNG 차트 저장
+  out_dir: "./outputs"
+  entry_use_mid_slope_gate: true
+  entry_use_below_mid: true
+  entry_use_bullish_reversal: true
+  entry_use_crossed_lower_band: false
+  display_tz: null                       # 예: "Asia/Seoul" (옵션)
+  width_z_window: 100                    # bbands_regime 전용 파라미터
+  z_up: 0.5
+  z_down: -0.5
+  width_slope_ema: 20
+  slope_thresh: 0.0
+  freq_window: 48
+  freq_high: 0.25
+  pyramid_max: 0                         # 0이면 피라미딩 비활성화
+  pyramid_scale: 1.0
+  atr_period: 14
+  atr_mult: 1.0
+  band_gap_mult: 1.0
+  bbwidth_mult: 0.25
+  rr_floor_pct: 0.002                    # entry 가격 대비 최소 R 비율 (0.2%)
+  take_profit_rr: 2.0                    # R 기준 익절 배수 (0이면 비활성화)
+  stop_loss_rr: 1.0                      # R 기준 손절 배수 (0이면 비활성화)
+  stop_at_band_break: true               # true면 밴드 붕괴 시 손절 레벨 보수적으로 조정
+  r_mode: "hybrid"                       # R 계산 방식 (현재는 hybrid만 지원)
+  cap_window: 30
+  cap_dd: 0.08
+  cap_atr_mult: 3.0
+  cap_atr_z_window: 100
+  cap_atr_z_thresh: 2.0
+  cap_volume_window: 40
+  cap_volume_ratio: 3.0
+  cap_min_green: 0
+  cap_cooldown: 5
+  cap_require_bb: true
+  cap_use_trend_exit: true
+  score:
+    w_sharpe: 1.0
+    w_cagr: 0.3
+    w_pf: 0.3
+    dd_cap: 0.05
+    lambda_dd: 2.0
+    nt_min: 20
+    lambda_nt: 0.2
+  gemini_review: auto                    # true/false/auto. auto는 키 존재 시 실행
+  gemini_model: "gemini-1.5-flash"
+  gemini_max_trades: 5                   # 요약에 포함할 대표 거래 수
+  gemini_out: null                       # null이면 실행 폴더 내 gemini_review.txt

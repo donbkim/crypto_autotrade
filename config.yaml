@@ -1,0 +1,70 @@
+run:
+  data_path: ./cache/KRWBTC_15m.csv
+  symbol: KRW-BTC
+  timeframe: 1m
+  strategy: bbands_regime
+  allow_short: false
+  initial_cash: 1000000
+  risk_per_trade: 10.0
+  fee_bps: 5
+  slippage_bps: 5
+  history_window_minutes: 43200
+  ma_period: 30
+  mid_slope_gate: 0
+  ema5_rebound_position_threshold: 50
+  require_ma_trending_up: false
+  fast_stop_pct: 0.1
+  fast_stop_window_minutes: 20
+  exit_at_mid: false
+  stop_at_band_break: false
+  plot: true
+  out_dir: ./outputs
+  dashboard_path: ./outputs/live/index.html
+  dashboard_max_trades: 10
+  entry_use_mid_slope_gate: true
+  entry_use_below_mid: true
+  entry_use_bullish_reversal: true
+  entry_use_crossed_lower_band: false
+  gemini_review: auto
+  gemini_model: gemini-2.0-flash
+  gemini_max_trades: 5
+  gemini_out: null
+  display_tz: Asia/Seoul
+  bb_period: 20
+  bb_std: 2.0
+  rsi_threshold: 26.0
+  volume_multiplier: 3.0
+  golden_entry_enabled: true
+  golden_mode: true
+  golden_entry_pct: 0.10
+  golden_max_positions: 10
+  zone_w_trading_enabled: false
+  pyramid_max: 0
+  pyramid_scale: 1.0
+  take_profit_rr: 0.0
+  atr_period: 56
+  atr_mult: 1.0
+  bbwidth_mult: 0.25
+  rr_floor_pct: 0.0015
+  band_gap_mult: 1.0
+  stop_loss_rr: 0.0
+  r_mode: hybrid
+  train_range:
+    start: '2024-07-01T00:00:00Z'
+    end: '2025-07-01T00:00:00Z'
+  holdout_range:
+    start: '2025-07-01T00:00:00Z'
+    end: null
+  cv:
+    mode: rolling_kfold
+    folds: 4
+    window: quarter
+    description: UTC 기준 학습 데이터 내 롤링 K-Fold로 중립화
+  score:
+    w_sharpe: 1.0
+    w_cagr: 0.3
+    w_pf: 0.3
+    dd_cap: 0.05
+    lambda_dd: 2.0
+    nt_min: 20
+    lambda_nt: 0.2

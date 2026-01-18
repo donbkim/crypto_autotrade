@@ -1,0 +1,110 @@
+# 실행 설정 (우리 전략이 참고할 기본 값들)
+run:
+  # 우리가 백테스트에 쓸 가격 데이터 파일 위치야
+  data_path: ./cache/KRWBTC_1m_2025-06-11_2026-01-11_DecFull.csv
+  # 어떤 코인을 다룰지 결정해 (시장 이름)
+  symbol: KRW-BTC
+  # 한 봉이 몇 분인지 알려줘 (15분 봉 등)
+  timeframe: 1m
+  # 사용할 전략 이름, 코드에서 이 값을 찾아 실행해
+  strategy: bbands_regime
+  # 숏 포지션(떨어질 때 베팅)도 쓸지 여부야
+  allow_short: false
+  # 시작 현금 (게임 시작할 때 주머니 돈이라고 생각하면 돼)
+  initial_cash: 1000000
+  # 한 번 거래할 때 전체 자금 중 얼마나 쓸지 백분율로 정해
+  risk_per_trade: 50.0
+  # 거래 수수료 (bps = 0.01%), 값이 크면 더 많은 수수료를 빼
+  fee_bps: 5
+  # 주문이 실행될 때 가격이 조금 밀릴 수 있어서 여유분을 넣어둬
+  slippage_bps: 5
+  # 그래프/전략이 참고할 히스토리 길이 (분). 1440이면 24시간
+  history_window_minutes: 3000
+  # 이동평균선 기간, 숫자가 크면 더 오래된 가격까지 섞여 (EMA 계산시 사용)
+  ma_period: 30
+  # 중심선 기울기가 이 값보다 낮으면(음수이면=추세 하락이면) 진입을 막아 (위험 방지용 문지기)
+  mid_slope_gate: 0
+  # EMA5 반등 마커를 색칠할 때 사용하는 밴드 위치 기준값 (% 단위)
+  ema5_rebound_position_threshold: 50
+  # EMA 기울기가 양수일 때만 진입할지 (false로 두면 EMA 조건을 끌 수 있어)
+  require_ma_trending_up: false
+  # 빠른 손절 비율, 가격이 많이 떨어지면 바로 도망가
+  fast_stop_pct: 0.10
+  # 빠른 손절을 볼 때 참고하는 과거 분 수야
+  fast_stop_window_minutes: 20
+  # 중심선에 닿으면 나올지 여부 (true면 선에 닿으면 청산)
+  exit_at_mid: false
+  # 밴드 선을 뚫으면 무조건 정리할지 선택해
+  stop_at_band_break: false
+  # 그래프를 그릴지 말지 (true면 HTML 파일 만들어 줘)
+  plot: true
+  # 백테스트 결과를 저장할 폴더 위치
+  out_dir: ./outputs
+  # 라이브 대시보드 HTML 저장 경로
+  dashboard_path: ./outputs/live/index.html
+  # 최근 거래 테이블에 표시할 최대 건수
+  dashboard_max_trades: 10
+  # 진입 조건별 사용 여부
+  entry_use_mid_slope_gate: true
+  entry_use_below_mid: true
+  entry_use_bullish_reversal: true
+  entry_use_crossed_lower_band: false
+  # Gemini 검토 기능 모드 (auto면 자동으로 돌려봐)
+  gemini_review: auto
+  # 사용할 Gemini 모델 이름
+  gemini_model: gemini-2.0-flash
+  # Gemini가 한 번에 보여줄 최근 거래 수
+  gemini_max_trades: 5
+  # Gemini 결과 저장 파일 (비워두면 파일을 만들지 않아)
+  gemini_out: null
+  # 화면에 시간을 보여줄 때 사용할 시간대
+  display_tz: Asia/Seoul
+  # 볼린저밴드 계산에 쓰는 기간 (며칠/몇봉 평균인지)
+  bb_period: 35
+  # 볼린저밴드 폭을 만들 때 쓰는 표준편차 배수야
+  bb_std: 1.8
+  # 한 거래에서 추가 진입을 몇 번까지 허용할지 (0이면 추가 없음)
+  pyramid_max: 0
+  # 추가 진입마다 크기를 얼마나 키울지 비율로 정해
+  pyramid_scale: 1.0
+  # 목표 수익을 R값 기준으로 얼마에 둘지 (0이면 사용 안 함)
+  take_profit_rr: 0.0
+  # ATR(평균 변동성) 계산 기간
+  atr_period: 56
+  # ATR을 R값 계산에 얼마나 반영할지
+  atr_mult: 1.0
+  # 밴드 폭을 R값에 얼마나 반영할지
+  bbwidth_mult: 0.25
+  # 기본 최소 손익비 비율 (기대 수익을 너무 작게 잡지 않으려는 안전장치)
+  rr_floor_pct: 0.0015
+  # 중심선과의 거리(밴드 갭)를 R값 계산에 얼마나 반영할지
+  band_gap_mult: 1.0
+  # R값으로 고정 손절을 사용할 때 몇 R로 잡을지 (0이면 사용 안 함)
+  stop_loss_rr: 0.0
+  # R 계산 모드, hybrid는 여러 지표를 섞어 써
+  r_mode: hybrid
+  # 학습(훈련) 구간의 시작과 끝이야
+  train_range:
+    start: '2024-07-01T00:00:00Z'
+    end: '2025-07-01T00:00:00Z'
+  # 테스트(검증) 구간, 끝을 비워두면 최신까지 포함해
+  holdout_range:
+    start: '2025-07-01T00:00:00Z'
+    end: null
+  # 교차검증 설정 (공정하게 성적을 확인하려고 데이터를 쪼개서 돌려)
+  cv:
+    mode: rolling_kfold
+    folds: 4
+    window: quarter
+    description: UTC 기준 학습 데이터 내 롤링 K-Fold로 중립화
+  # 점수 계산 시 어떤 지표를 얼마나 중요하게 볼지 가중치야
+  score:
+    w_sharpe: 1.0
+    w_cagr: 0.3
+    w_pf: 0.3
+    # 감당 가능한 최대 낙폭 (너무 많이 잃으면 벌점)
+    dd_cap: 0.05
+    lambda_dd: 2.0
+    # 최소 거래 횟수, 너무 적게 거래하면 성적이 애매해서 벌점을 줘
+    nt_min: 20
+    lambda_nt: 0.2
