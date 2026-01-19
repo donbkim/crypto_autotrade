@@ -46,6 +46,8 @@ class LiveTraderConfig:
     golden_max_positions: int = 10
     zone_n_profit_target: float = 0.015
     zone_w_stop_loss: float = -0.008
+    rsi_threshold_s: Optional[float] = None
+    rsi_threshold_n: Optional[float] = None
 
 
 class LiveTrader:
@@ -201,6 +203,15 @@ class LiveTrader:
             if entry_allowed and not getattr(self.live_cfg, "zone_w_trading_enabled", False):
                 if zone == "W":
                     entry_allowed = False
+            if entry_allowed and indicator is not None:
+                rsi_val = indicator.get("rsi")
+                if rsi_val is None:
+                    rsi_val = indicator.get("rsi_14")
+                if rsi_val is not None:
+                    if zone == "S" and self.live_cfg.rsi_threshold_s is not None:
+                        entry_allowed = float(rsi_val) < float(self.live_cfg.rsi_threshold_s)
+                    elif zone == "N" and self.live_cfg.rsi_threshold_n is not None:
+                        entry_allowed = float(rsi_val) < float(self.live_cfg.rsi_threshold_n)
             if not self.trading_paused and entry_allowed:
                 self._enter_long(candle, ts, indicator)
         else:
@@ -213,6 +224,15 @@ class LiveTrader:
                 zone = self._resolve_zone(indicator, close_now)
                 if zone == "W":
                     entry_allowed = False
+            if entry_allowed and indicator is not None:
+                rsi_val = indicator.get("rsi")
+                if rsi_val is None:
+                    rsi_val = indicator.get("rsi_14")
+                if rsi_val is not None:
+                    if zone == "S" and self.live_cfg.rsi_threshold_s is not None:
+                        entry_allowed = float(rsi_val) < float(self.live_cfg.rsi_threshold_s)
+                    elif zone == "N" and self.live_cfg.rsi_threshold_n is not None:
+                        entry_allowed = float(rsi_val) < float(self.live_cfg.rsi_threshold_n)
             if not self.trading_paused and entry_allowed:
                 self._enter_long(candle, ts, indicator)
 

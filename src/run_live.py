@@ -6,6 +6,7 @@ import logging
 import sys
 import time
 from pathlib import Path
+from dataclasses import replace
 from typing import Any, Dict, Optional
 import os
 import json
@@ -94,18 +95,80 @@ def build_strategy_params(run_cfg: Dict[str, Any]) -> RegimeStrategyParams:
         common_entry_conditions=common_entry_conditions,
         rsi_threshold=float(run_cfg.get("rsi_threshold", 26.0)),
         volume_multiplier=float(run_cfg.get("volume_multiplier", 3.0)),
+        rsi_period=int(run_cfg.get("rsi_period", 14)),
+        vol_sma_period=int(run_cfg.get("vol_sma_period", 20)),
+        rsi_threshold_s=float(run_cfg.get("rsi_s_threshold", run_cfg.get("rsi_threshold", 26.0))),
+        rsi_threshold_n=float(run_cfg.get("rsi_n_threshold", run_cfg.get("rsi_threshold", 26.0))),
         golden_entry_enabled=bool(run_cfg.get("golden_entry_enabled", True)),
     )
+
+
+def _load_applied_params() -> Dict[str, Dict[str, float]]:
+    path = Path("outputs/dbband_V1/daily_opt/applied_params.json")
+    if not path.exists():
+        return {}
+    try:
+        import json
+        return json.loads(path.read_text(encoding="utf-8"))
+    except Exception:
+        return {}
 
 
 def resolve_golden_params(market: str) -> Dict[str, float]:
     base = market.split('-')[1] if '-' in market else market
     golden_map = {
-        "BTC": {"take_profit_pct": 1.5, "stop_loss_pct": 0.8},
-        "ETH": {"take_profit_pct": 2.5, "stop_loss_pct": 1.3},
-        "XRP": {"take_profit_pct": 2.0, "stop_loss_pct": 1.3},
+        "BTC": {
+            "take_profit_pct": 1.5,
+            "stop_loss_pct": 0.8,
+            "rsi_threshold": 26.0,
+            "volume_multiplier": 3.0,
+            "rsi_period": 14,
+            "bb_period": 20,
+            "bb_std": 2.0,
+            "vol_sma_period": 20,
+            "rsi_s_threshold": 40.0,
+            "rsi_n_threshold": 20.0,
+        },
+        "ETH": {
+            "take_profit_pct": 2.5,
+            "stop_loss_pct": 1.3,
+            "rsi_threshold": 26.0,
+            "volume_multiplier": 3.0,
+            "rsi_period": 14,
+            "bb_period": 20,
+            "bb_std": 2.0,
+            "vol_sma_period": 20,
+            "rsi_s_threshold": 40.0,
+            "rsi_n_threshold": 20.0,
+        },
+        "XRP": {
+            "take_profit_pct": 2.0,
+            "stop_loss_pct": 1.3,
+            "rsi_threshold": 26.0,
+            "volume_multiplier": 3.0,
+            "rsi_period": 14,
+            "bb_period": 20,
+            "bb_std": 2.0,
+            "vol_sma_period": 20,
+            "rsi_s_threshold": 40.0,
+            "rsi_n_threshold": 20.0,
+        },
     }
-    return golden_map.get(base, {"take_profit_pct": 1.5, "stop_loss_pct": 0.8})
+    params = golden_map.get(base, {"take_profit_pct": 1.5, "stop_loss_pct": 0.8})
+    applied = _load_applied_params().get(base)
+    if applied:
+        params = params.copy()
+        params["take_profit_pct"] = float(applied.get("zone_n_profit_target", params["take_profit_pct"]) * 100.0)
+        params["stop_loss_pct"] = abs(float(applied.get("zone_w_stop_loss", -params["stop_loss_pct"] / 100.0)) * 100.0)
+        params["rsi_threshold"] = float(applied.get("rsi_threshold", params.get("rsi_threshold", 26.0)))
+        params["volume_multiplier"] = float(applied.get("volume_multiplier", params.get("volume_multiplier", 3.0)))
+        params["rsi_period"] = int(applied.get("rsi_period", params.get("rsi_period", 14)))
+        params["bb_period"] = int(applied.get("bb_period", params.get("bb_period", 20)))
+        params["bb_std"] = float(applied.get("bb_std", params.get("bb_std", 2.0)))
+        params["vol_sma_period"] = int(applied.get("vol_sma_period", params.get("vol_sma_period", 20)))
+        params["rsi_s_threshold"] = float(applied.get("rsi_s_threshold", params.get("rsi_s_threshold", params["rsi_threshold"])))
+        params["rsi_n_threshold"] = float(applied.get("rsi_n_threshold", params.get("rsi_n_threshold", params["rsi_threshold"])))
+    return params
 
 
 def candles_to_dataframe(candles: Any) -> pd.DataFrame:
@@ -458,19 +521,35 @@ def main(argv: Optional[list[str]] = None) -> int:
     strategy_meta = {
         "market": market,
         "strategy": "DBB Golden",
-        "rsi_threshold": 26.0,
-        "volume_multiplier": 3.0,
+        "rsi_threshold": golden_params.get("rsi_threshold", 26.0),
+        "volume_multiplier": golden_params.get("volume_multiplier", 3.0),
+        "rsi_period": golden_params.get("rsi_period", 14),
+        "vol_sma_period": golden_params.get("vol_sma_period", 20),
+        "rsi_s_threshold": golden_params.get("rsi_s_threshold", golden_params.get("rsi_threshold", 26.0)),
+        "rsi_n_threshold": golden_params.get("rsi_n_threshold", golden_params.get("rsi_threshold", 26.0)),
         "zone_n_profit_target": golden_params["take_profit_pct"],
         "zone_w_stop_loss": golden_params["stop_loss_pct"],
         "golden_entry_pct": float(run_cfg.get("golden_entry_pct", 0.10)) * 100.0,
         "golden_max_positions": int(run_cfg.get("golden_max_positions", 10)),
-        "bb_period": int(run_cfg.get("bb_period", 20)),
-        "bb_std": float(run_cfg.get("bb_std", 2.0)),
+        "bb_period": int(golden_params.get("bb_period", run_cfg.get("bb_period", 20))),
+        "bb_std": float(golden_params.get("bb_std", run_cfg.get("bb_std", 2.0))),
     }
     manual = (
         "명령 예시:\n"
         "BTC매수30 / BTC청산 / BTC매도10%\n"
         "BTC매도10퍼센트 / 전체청산 / 전체거래중지 / 전체거래재개"
+    )
+    strategy_params = build_strategy_params(run_cfg)
+    strategy_params = replace(
+        strategy_params,
+        rsi_threshold=float(golden_params.get("rsi_threshold", 26.0)),
+        volume_multiplier=float(golden_params.get("volume_multiplier", 3.0)),
+        rsi_period=int(golden_params.get("rsi_period", 14)),
+        vol_sma_period=int(golden_params.get("vol_sma_period", 20)),
+        rsi_threshold_s=float(golden_params.get("rsi_s_threshold", golden_params.get("rsi_threshold", 26.0))),
+        rsi_threshold_n=float(golden_params.get("rsi_n_threshold", golden_params.get("rsi_threshold", 26.0))),
+        bb_period=int(golden_params.get("bb_period", strategy_params.bb_period)),
+        bb_std=float(golden_params.get("bb_std", strategy_params.bb_std)),
     )
     live_cfg = LiveTraderConfig(
         market=market,
@@ -490,6 +569,8 @@ def main(argv: Optional[list[str]] = None) -> int:
         golden_max_positions=int(run_cfg.get("golden_max_positions", 10)),
         zone_n_profit_target=float(golden_params["take_profit_pct"]) / 100.0,
         zone_w_stop_loss=-float(golden_params["stop_loss_pct"]) / 100.0,
+        rsi_threshold_s=float(golden_params.get("rsi_s_threshold", golden_params.get("rsi_threshold", 26.0))),
+        rsi_threshold_n=float(golden_params.get("rsi_n_threshold", golden_params.get("rsi_threshold", 26.0))),
     )
     logger.info(
         "Live params %s: RSI=%s Vol=%s TP=%.2f%% SL=%.2f%% BB=%s/%s",
@@ -512,7 +593,6 @@ def main(argv: Optional[list[str]] = None) -> int:
         return 1
 
     broker_cfg = build_broker_config(run_cfg)
-    strategy_params = build_strategy_params(run_cfg)
     client = UpbitClient()
     minute_store: Dict[str, pd.DataFrame] = {}
     daily_bands: Dict[str, pd.DataFrame] = {}
@@ -553,14 +633,18 @@ def main(argv: Optional[list[str]] = None) -> int:
         extra_meta = {
             "market": extra_market,
             "strategy": "DBB Golden",
-            "rsi_threshold": 26.0,
-            "volume_multiplier": 3.0,
+            "rsi_threshold": extra_params.get("rsi_threshold", 26.0),
+            "volume_multiplier": extra_params.get("volume_multiplier", 3.0),
+            "rsi_period": extra_params.get("rsi_period", 14),
+            "vol_sma_period": extra_params.get("vol_sma_period", 20),
+            "rsi_s_threshold": extra_params.get("rsi_s_threshold", extra_params.get("rsi_threshold", 26.0)),
+            "rsi_n_threshold": extra_params.get("rsi_n_threshold", extra_params.get("rsi_threshold", 26.0)),
             "zone_n_profit_target": extra_params["take_profit_pct"],
             "zone_w_stop_loss": extra_params["stop_loss_pct"],
             "golden_entry_pct": float(run_cfg.get("golden_entry_pct", 0.10)) * 100.0,
             "golden_max_positions": int(run_cfg.get("golden_max_positions", 10)),
-            "bb_period": int(run_cfg.get("bb_period", 20)),
-            "bb_std": float(run_cfg.get("bb_std", 2.0)),
+            "bb_period": int(extra_params.get("bb_period", run_cfg.get("bb_period", 20))),
+            "bb_std": float(extra_params.get("bb_std", run_cfg.get("bb_std", 2.0))),
         }
         logger.info(
             "Live params %s: RSI=%s Vol=%s TP=%.2f%% SL=%.2f%% BB=%s/%s",
@@ -571,6 +655,17 @@ def main(argv: Optional[list[str]] = None) -> int:
             float(extra_params["stop_loss_pct"]),
             extra_meta.get("bb_period"),
             extra_meta.get("bb_std"),
+        )
+        extra_strategy_params = replace(
+            strategy_params,
+            rsi_threshold=float(extra_params.get("rsi_threshold", 26.0)),
+            volume_multiplier=float(extra_params.get("volume_multiplier", 3.0)),
+            rsi_period=int(extra_params.get("rsi_period", 14)),
+            vol_sma_period=int(extra_params.get("vol_sma_period", 20)),
+            rsi_threshold_s=float(extra_params.get("rsi_s_threshold", extra_params.get("rsi_threshold", 26.0))),
+            rsi_threshold_n=float(extra_params.get("rsi_n_threshold", extra_params.get("rsi_threshold", 26.0))),
+            bb_period=int(extra_params.get("bb_period", strategy_params.bb_period)),
+            bb_std=float(extra_params.get("bb_std", strategy_params.bb_std)),
         )
         extra_cfg = LiveTraderConfig(
             market=extra_market,
@@ -590,8 +685,10 @@ def main(argv: Optional[list[str]] = None) -> int:
             golden_max_positions=int(run_cfg.get("golden_max_positions", 10)),
             zone_n_profit_target=float(extra_params["take_profit_pct"]) / 100.0,
             zone_w_stop_loss=-float(extra_params["stop_loss_pct"]) / 100.0,
+            rsi_threshold_s=float(extra_params.get("rsi_s_threshold", extra_params.get("rsi_threshold", 26.0))),
+            rsi_threshold_n=float(extra_params.get("rsi_n_threshold", extra_params.get("rsi_threshold", 26.0))),
         )
-        extra_strategy = RegimeStrategy(strategy_params)
+        extra_strategy = RegimeStrategy(extra_strategy_params)
         extra_traders[extra_market] = LiveTrader(client, extra_strategy, broker_cfg, extra_cfg, dashboard=None)
     telegram_offset_path = Path(run_cfg.get('telegram_offset_path', 'outputs/live/telegram_offset.json'))
 
@@ -603,7 +700,13 @@ def main(argv: Optional[list[str]] = None) -> int:
     for sym in param_order:
         params = resolve_golden_params(sym)
         param_lines.append(
-            f"{sym.split('-')[-1]} TP {params['take_profit_pct']:.2f}% / SL {params['stop_loss_pct']:.2f}%"
+            f"{sym.split('-')[-1]} RSI({params.get('rsi_period', 14)}) "
+            f"S<{params.get('rsi_s_threshold', params.get('rsi_threshold', 26.0)):.0f} "
+            f"N<{params.get('rsi_n_threshold', params.get('rsi_threshold', 26.0)):.0f} / "
+            f"BB {params.get('bb_period', 20)}/{params.get('bb_std', 2.0):.1f} / "
+            f"VolSMA {params.get('vol_sma_period', 20)} / "
+            f"Vol×{params.get('volume_multiplier', 3.0):.1f} / "
+            f"TP {params['take_profit_pct']:.2f}% / SL {params['stop_loss_pct']:.2f}%"
         )
     if param_lines:
         send_message("📌 LIVE 파라미터\n" + "\n".join(param_lines))

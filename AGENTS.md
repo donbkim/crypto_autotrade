@@ -117,3 +117,32 @@
   - 단기 급락 필터: 1분/5분 급락 임계치 초과 시 해당 캔들 진입 금지
   - 쇼크 쿨다운: 급락 이벤트 발생 시 N분 동안 신규 진입 금지
   - BTC 급락 시 전체 중지: BTC 급락이 감지되면 ETH/XRP 포함 신규 진입 전면 중지
+
+## 13. 일일 파라미터 최적화 → 라이브 적용 정책
+- 목적: 매일 30일 확장 그리드 결과를 기록하고, 급격한 파라미터 변경을 피하면서 라이브에 단계적으로 반영한다.
+- 실행 시간: 매일 20:00 KST (systemd timer `dbband_daily_grid.timer`).
+- 기준 시간대: 확장 백테스트는 UTC 일봉 기준(`DAILY_TZ=UTC`)으로 고정.
+- 적용 대상: BTC/ETH/XRP 각각 독립적으로 평가.
+
+### 13-1. 기록/추적 규칙
+- 결과 저장: `outputs/dbband_V1/daily_opt/{SYMBOL}/{timestamp}/`
+- 요약 파일: `summary.txt`, `summary_latest.txt` 생성
+- 라이브 적용 이력: `outputs/dbband_V1/daily_opt/param_history.csv`에 누적 기록
+  - 필드: `date, symbol, current_params, candidate_params, chosen_params, reason, top3_summary`
+
+### 13-2. 후보 선택 규칙 (리스크 제한)
+- Top3 후보(수익률 기준) 중에서 현재 파라미터와 변화폭이 가장 작은 후보를 선택
+- 변화폭 정의(가중치 예시):
+  - RSI 임계 변화: |ΔRSI| * 1.0
+  - Vol multiplier 변화: |ΔVol| * 1.5
+  - Zone N TP 변화: |ΔTP| * 2.0
+  - Zone W SL 변화: |ΔSL| * 2.0
+- 임계치 초과 시 적용 보류(예: 점수 > 3.0이면 반영하지 않음)
+
+### 13-3. 라이브 반영 및 리포트
+- 반영 방식: 선택된 파라미터를 `resolve_golden_params` 매핑에 반영
+- 반영 후 `param_history.csv`에 변경 사항 기록
+- 텔레그램 요약에 포함:
+  - 현재 파라미터 vs 선택 파라미터
+  - Top3 요약(수익률/파라미터)
+  - 파라미터 변화 추이(최근 N일)

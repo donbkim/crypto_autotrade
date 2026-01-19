@@ -235,6 +235,130 @@ def summarize_top(df: pd.DataFrame, top_n: int = 5) -> str:
     return "\n".join(lines)
 
 
+def _default_live_params(symbol: str) -> dict:
+    symbol = symbol.upper()
+    mapping = {
+        "BTC": {
+            "rsi_period": 14,
+            "bb_period": 20,
+            "bb_std": 2.0,
+            "vol_sma_period": 20,
+            "rsi_s_threshold": 40.0,
+            "rsi_n_threshold": 20.0,
+            "rsi_threshold": 26.0,
+            "volume_multiplier": 3.0,
+            "zone_n_profit_target": 0.015,
+            "zone_w_stop_loss": -0.008,
+        },
+        "ETH": {
+            "rsi_period": 14,
+            "bb_period": 20,
+            "bb_std": 2.0,
+            "vol_sma_period": 20,
+            "rsi_s_threshold": 40.0,
+            "rsi_n_threshold": 20.0,
+            "rsi_threshold": 26.0,
+            "volume_multiplier": 3.0,
+            "zone_n_profit_target": 0.025,
+            "zone_w_stop_loss": -0.013,
+        },
+        "XRP": {
+            "rsi_period": 14,
+            "bb_period": 20,
+            "bb_std": 2.0,
+            "vol_sma_period": 20,
+            "rsi_s_threshold": 40.0,
+            "rsi_n_threshold": 20.0,
+            "rsi_threshold": 26.0,
+            "volume_multiplier": 3.0,
+            "zone_n_profit_target": 0.020,
+            "zone_w_stop_loss": -0.013,
+        },
+    }
+    return mapping.get(
+        symbol,
+        {
+            "rsi_period": 14,
+            "bb_period": 20,
+            "bb_std": 2.0,
+            "vol_sma_period": 20,
+            "rsi_s_threshold": 40.0,
+            "rsi_n_threshold": 20.0,
+            "rsi_threshold": 26.0,
+            "volume_multiplier": 3.0,
+            "zone_n_profit_target": 0.015,
+            "zone_w_stop_loss": -0.008,
+        },
+    )
+
+
+def _applied_params_path(output_root: Path) -> Path:
+    return output_root / "applied_params.json"
+
+
+def _load_applied_params(output_root: Path) -> dict:
+    path = _applied_params_path(output_root)
+    if not path.exists():
+        return {}
+    try:
+        import json
+        return json.loads(path.read_text(encoding="utf-8"))
+    except Exception:
+        return {}
+
+
+def _save_applied_params(output_root: Path, data: dict) -> None:
+    path = _applied_params_path(output_root)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    import json
+    path.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+
+
+def _distance_score(current: dict, candidate: dict) -> float:
+    rsi_period = abs(candidate["rsi_period"] - current["rsi_period"]) * 0.8
+    bb_period = abs(candidate["bb_period"] - current["bb_period"]) * 0.8
+    bb_std = abs(candidate["bb_std"] - current["bb_std"]) * 1.2
+    vol_sma = abs(candidate["vol_sma_period"] - current["vol_sma_period"]) * 0.6
+    rsi_s = abs(candidate["rsi_s_threshold"] - current["rsi_s_threshold"]) * 1.0
+    rsi_n = abs(candidate["rsi_n_threshold"] - current["rsi_n_threshold"]) * 1.0
+    rsi = abs(candidate["rsi_threshold"] - current["rsi_threshold"]) * 1.0
+    vol = abs(candidate["volume_multiplier"] - current["volume_multiplier"]) * 1.5
+    tp = abs(candidate["zone_n_profit_target"] * 100.0 - current["zone_n_profit_target"] * 100.0) * 2.0
+    sl = abs(abs(candidate["zone_w_stop_loss"] * 100.0) - abs(current["zone_w_stop_loss"] * 100.0)) * 2.0
+    return rsi_period + bb_period + bb_std + vol_sma + rsi_s + rsi_n + rsi + vol + tp + sl
+
+
+def _format_params_short(data: dict) -> str:
+    return (
+        f"RSI({data['rsi_period']}) S<{data['rsi_s_threshold']:.0f} N<{data['rsi_n_threshold']:.0f} "
+        f"/ BB {data['bb_period']}/{data['bb_std']:.1f} / VolSMA {data['vol_sma_period']} "
+        f"/ Vol×{data['volume_multiplier']:.1f} / TP {data['zone_n_profit_target']*100:.1f}% "
+        f"/ SL {data['zone_w_stop_loss']*100:.1f}%"
+    )
+
+
+def _append_history(output_root: Path, row: dict) -> None:
+    path = output_root / "param_history.csv"
+    df = pd.DataFrame([row])
+    df.to_csv(path, mode="a", index=False, header=not path.exists())
+
+
+def _build_trend(output_root: Path, symbol: str, limit: int = 5) -> str:
+    path = output_root / "param_history.csv"
+    if not path.exists():
+        return "변화 추이: 기록 없음"
+    df = pd.read_csv(path)
+    df = df[df["symbol"] == symbol].tail(limit)
+    if df.empty:
+        return "변화 추이: 기록 없음"
+    lines = ["변화 추이(최근 5회):"]
+    for _, row in df.iterrows():
+        tz_label = row.get("daily_tz", "")
+        tz_suffix = f" [{tz_label}]" if isinstance(tz_label, str) and tz_label else ""
+        lines.append(f"- {row['date']}: {row['chosen_params']}{tz_suffix}")
+    return "\n".join(lines)
+
+
 def run_for_symbol(symbol: str, csv_path: str, output_root: Path) -> dict:
     setup_korean_font()
     processor = DataProcessor(csv_path=csv_path, symbol=symbol)
@@ -339,6 +463,63 @@ def run_for_symbol(symbol: str, csv_path: str, output_root: Path) -> dict:
         "",
         summarize_top(results_df, top_n=5),
     ]
+    output_root.mkdir(parents=True, exist_ok=True)
+    applied_all = _load_applied_params(output_root)
+    default_params = _default_live_params(symbol)
+    current_params = {**default_params, **(applied_all.get(symbol) or {})}
+    top3 = results_df.head(3)
+    candidates = []
+    for _, row in top3.iterrows():
+        cand = {
+            "rsi_period": int(row["rsi_period"]),
+            "bb_period": int(row["bb_period"]),
+            "bb_std": float(row["bb_std"]),
+            "vol_sma_period": int(row["vol_sma_period"]),
+            "rsi_s_threshold": float(row["rsi_s_threshold"]),
+            "rsi_n_threshold": float(row["rsi_n_threshold"]),
+            "rsi_threshold": float(row["rsi_threshold"]),
+            "volume_multiplier": float(row["volume_multiplier"]),
+            "zone_n_profit_target": float(row["zone_n_profit_target"]),
+            "zone_w_stop_loss": float(row["zone_w_stop_loss"]),
+        }
+        candidates.append((cand, _distance_score(current_params, cand)))
+    candidates.sort(key=lambda x: x[1])
+    chosen, score = candidates[0]
+    top3_mean = float(top3["total_return_pct"].mean()) if not top3.empty else float(best["total_return_pct"])
+    negative_guard = float(best["total_return_pct"]) < 0 or top3_mean < 0
+    reason = "apply" if score <= 3.0 and not negative_guard else "hold"
+    if reason == "apply":
+        applied_all[symbol] = chosen
+        _save_applied_params(output_root, applied_all)
+    history_row = {
+        "date": datetime.now().strftime("%Y-%m-%d %H:%M"),
+        "symbol": symbol,
+        "daily_tz": daily_tz.upper(),
+        "current_params": _format_params_short(current_params),
+        "candidate_params": _format_params_short(chosen),
+        "chosen_params": _format_params_short(chosen if reason == "apply" else current_params),
+        "reason": "hold_negative_return" if negative_guard else reason,
+        "top3_summary": summarize_top(top3.reset_index(drop=True), top_n=3),
+        "best_return_pct": float(best["total_return_pct"]),
+        "best_mdd_pct": float(best["mdd_pct"]),
+        "best_win_rate_pct": float(best["win_rate_pct"]),
+        "best_num_trades": float(best["num_trades"]),
+    }
+    _append_history(output_root, history_row)
+    hold_note = ""
+    if negative_guard:
+        hold_note = " (수익률 음수로 보류)"
+    summary_lines.extend(
+        [
+            "",
+            "현재 파라미터: " + _format_params_short(current_params),
+            "선정 파라미터: " + _format_params_short(chosen),
+            f"변경 점수: {score:.2f} (임계 3.0)",
+            "적용 여부: " + ("적용" if reason == "apply" else "보류") + hold_note,
+            "",
+            _build_trend(output_root, symbol),
+        ]
+    )
     summary_text = "\n".join(summary_lines)
 
     html_path = html_dir / f"daily30_summary_{timestamp}.html"

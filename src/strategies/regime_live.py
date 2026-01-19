@@ -36,6 +36,10 @@ class RegimeStrategyParams:
     common_entry_conditions: tuple[str, ...] = ()
     rsi_threshold: float = 26.0
     volume_multiplier: float = 3.0
+    rsi_period: int = 14
+    vol_sma_period: int = 20
+    rsi_threshold_s: float = 40.0
+    rsi_threshold_n: float = 20.0
     golden_entry_enabled: bool = False
 
 
@@ -75,16 +79,18 @@ class RegimeStrategy:
         df_ind['bb_mid'] = mid
         df_ind['bb_lower'] = lower
         df_ind['ma'] = ma
+        rsi_period = int(getattr(self.params, 'rsi_period', 14))
         delta = close.diff()
         gain = delta.clip(lower=0.0)
         loss = (-delta).clip(lower=0.0)
-        avg_gain = gain.ewm(alpha=1 / 14, adjust=False).mean()
-        avg_loss = loss.ewm(alpha=1 / 14, adjust=False).mean()
+        avg_gain = gain.ewm(alpha=1 / rsi_period, adjust=False).mean()
+        avg_loss = loss.ewm(alpha=1 / rsi_period, adjust=False).mean()
         rs = avg_gain / avg_loss.replace(0, pd.NA)
         rsi = 100 - (100 / (1 + rs))
         df_ind['rsi_14'] = rsi
         df_ind['rsi'] = rsi
-        df_ind['vol_sma_20'] = df_ind['volume'].rolling(window=20, min_periods=20).mean()
+        vol_window = int(getattr(self.params, 'vol_sma_period', 20))
+        df_ind['vol_sma_20'] = df_ind['volume'].rolling(window=vol_window, min_periods=vol_window).mean()
         ema_fast = ema(close, 5)
         df_ind['ema_fast'] = ema_fast
         df_ind['ema_fast_slope'] = ema_fast.diff()
@@ -311,7 +317,7 @@ class RegimeStrategy:
 
         golden_entry_series = (
             (df_ind['close'] <= df_ind['bb_lower'])
-            & (df_ind['rsi_14'] < self.params.rsi_threshold)
+            & (df_ind['rsi'] < self.params.rsi_threshold)
             & (df_ind['volume'] > (df_ind['vol_sma_20'] * self.params.volume_multiplier))
         )
         golden_entry_flag = bool(golden_entry_series.iloc[-1]) if not golden_entry_series.empty else False
@@ -329,7 +335,7 @@ class RegimeStrategy:
                         },
                         'rsi_below': {
                             'enabled': True,
-                            'value': bool(df_ind['rsi_14'].iloc[-1] < self.params.rsi_threshold) if pd.notna(df_ind['rsi_14'].iloc[-1]) else False,
+                            'value': bool(df_ind['rsi'].iloc[-1] < self.params.rsi_threshold) if pd.notna(df_ind['rsi'].iloc[-1]) else False,
                         },
                         'volume_spike': {
                             'enabled': True,
@@ -338,7 +344,7 @@ class RegimeStrategy:
                     },
                 },
             }
-            analysis['rsi_14'] = float(df_ind['rsi_14'].iloc[-1]) if pd.notna(df_ind['rsi_14'].iloc[-1]) else None
+            analysis['rsi_14'] = float(df_ind['rsi'].iloc[-1]) if pd.notna(df_ind['rsi'].iloc[-1]) else None
             analysis['vol_sma_20'] = float(df_ind['vol_sma_20'].iloc[-1]) if pd.notna(df_ind['vol_sma_20'].iloc[-1]) else None
 
         self.last_timestamp = ts

@@ -378,7 +378,24 @@ document.addEventListener('DOMContentLoaded', function () {{
             index = index.tz_localize('UTC')
         index_local = index.tz_convert('Asia/Seoul')
         full_df = df.copy()
+        bb_period = 20
+        bb_std = 2.0
+        if strategy_meta:
+            try:
+                bb_period = int(float(strategy_meta.get("bb_period", bb_period)))
+            except (TypeError, ValueError):
+                bb_period = 20
+            try:
+                bb_std = float(strategy_meta.get("bb_std", bb_std))
+            except (TypeError, ValueError):
+                bb_std = 2.0
+        if not {'bb_upper', 'bb_mid', 'bb_lower'}.issubset(full_df.columns):
+            upper, mid, lower = bollinger_bands(full_df['close'], period=bb_period, std_mult=bb_std)
+            full_df['bb_upper'] = upper
+            full_df['bb_mid'] = mid
+            full_df['bb_lower'] = lower
         window_end = index_local[-1]
+        min_window_start = window_end - pd.Timedelta(days=7)
         if lots:
             entry_times = []
             for lot in lots:
@@ -388,13 +405,13 @@ document.addEventListener('DOMContentLoaded', function () {{
                         ts = ts.tz_localize('UTC')
                     entry_times.append(ts.tz_convert('Asia/Seoul'))
             if entry_times:
-                window_start = min(entry_times)
+                window_start = max(min(entry_times), min_window_start)
             else:
-                window_start = window_end - pd.Timedelta(days=7)
+                window_start = min_window_start
         else:
-            window_start = window_end - pd.Timedelta(days=7)
+            window_start = min_window_start
         visible_mask = (index_local >= window_start) & (index_local <= window_end)
-        df = df.loc[visible_mask].copy()
+        df = full_df.loc[visible_mask].copy()
         if df.empty:
             fig = go.Figure()
             fig.update_layout(
