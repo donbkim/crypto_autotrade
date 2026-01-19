@@ -2,7 +2,7 @@
 Description=Run DBB Daily Grid at 20:00 KST
 
 [Timer]
-OnCalendar=*-*-* 20:00:00
+OnCalendar=*-*-* 19:00:00
 Persistent=true
 
 [Install]

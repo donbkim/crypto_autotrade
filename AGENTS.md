@@ -99,3 +99,21 @@
 - Zone Equity: S/N/W 누적 수익 3장
 - Snapshots: Zone별 Best/Worst 2장씩 (총 6장)
 - HTML/Telegram 요약에 적용 파라미터를 포함한다.
+
+## 11. Git Versioning
+- 저장소 초기화 완료: `git init` 후 기본 브랜치 `golden`
+- 사용자 정보:
+  - user.name: `donbkim`
+  - user.email: `donbkim@yahoo.com`
+- 원격 저장소:
+  - `origin`: `https://github.com/donbkim/crypto_autotrade.git`
+- 최초 커밋: `Initialize repository`
+- `golden` 브랜치 원격 푸시 완료 및 트래킹 설정됨.
+
+## 12. 추가 안전장치 고려 (단기 급락 회피)
+- 목적: 일봉 ZONE이 N/S라 진입이 허용되더라도, 1~5분 급락 구간에서 “떨어지는 칼날” 진입을 방지한다.
+- 오늘 사례: UTC 2026-01-19 00:01~00:09 구간 급락 시 XRP는 ZONE W로 진입 금지였으나 BTC/ETH는 N 영역으로 자동 매수 2회 발생, BTC는 손실 발생. 수동 `전체거래중지`로 차단.
+- 후보 옵션(보류, 미적용):
+  - 단기 급락 필터: 1분/5분 급락 임계치 초과 시 해당 캔들 진입 금지
+  - 쇼크 쿨다운: 급락 이벤트 발생 시 N분 동안 신규 진입 금지
+  - BTC 급락 시 전체 중지: BTC 급락이 감지되면 ETH/XRP 포함 신규 진입 전면 중지

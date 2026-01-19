@@ -452,8 +452,8 @@ def main(argv: Optional[list[str]] = None) -> int:
                 logger.warning("Live cache seed failed (%s): %s", live_path, exc)
     interval_minutes = args.interval or int(run_cfg.get('timeframe', '15m').rstrip('m'))
     history_window_minutes = int(run_cfg.get('history_window_minutes', 24 * 60))
-    log_path = Path(run_cfg.get('trade_log_path', 'outputs/live/trades.csv'))
-    open_lots_path = Path(run_cfg.get('open_lots_path', 'outputs/live/open_lots.csv'))
+    log_path = Path(run_cfg.get('trade_log_path', 'outputs/live/trades_BTC.csv'))
+    open_lots_path = Path(run_cfg.get('open_lots_path', 'outputs/live/open_lots_BTC.csv'))
     golden_params = resolve_golden_params(market)
     strategy_meta = {
         "market": market,

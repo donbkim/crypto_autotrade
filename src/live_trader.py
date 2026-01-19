@@ -32,8 +32,8 @@ class LiveTraderConfig:
     interval_minutes: int
     quote_currency: str = "KRW"
     min_order_value: float = 5000.0
-    trade_log_path: Path = field(default_factory=lambda: Path("outputs/live/trades.csv"))
-    open_lots_path: Path = field(default_factory=lambda: Path("outputs/live/open_lots.csv"))
+    trade_log_path: Path = field(default_factory=lambda: Path("outputs/live/trades_BTC.csv"))
+    open_lots_path: Path = field(default_factory=lambda: Path("outputs/live/open_lots_BTC.csv"))
     history_window_minutes: int = 24 * 60
     strong_market_use_alt_exit: bool = True
     strong_market_take_profit_pct: float = 10.0
@@ -1090,8 +1090,9 @@ class LiveTrader:
         zone = self._resolve_zone(indicator, close_price)
         if not zone or zone == self.last_zone:
             return
+        prev_zone = self.last_zone or "-"
         self.last_zone = zone
-        self._send_trade_snapshot("ZONE 변경", ts, close_price, reason=f"ZONE {zone} 전환")
+        self._send_trade_snapshot("ZONE 변경", ts, close_price, reason=f"ZONE {prev_zone} -> {zone}")
 
     def _resolve_zone(self, indicator: Optional[pd.Series], close_price: float) -> Optional[str]:
         upper = None
@@ -1244,7 +1245,6 @@ class LiveTrader:
                 if entry_val is not None:
                     plt.scatter([ts], [price], color="#d62728", marker="v", s=120, label="Exit")
                     plt.scatter([ts], [entry_val], color="#2ca02c", marker="^", s=120, label="Entry")
-                    pnl = trade.get("pnl") if trade is not None else None
                     if entry_val is not None:
                         price_diff = float(price) - float(entry_val)
                         diff_sign = "+" if price_diff >= 0 else "-"
@@ -1262,21 +1262,38 @@ class LiveTrader:
             pos_value, total_equity, ratio = self._position_value_snapshot()
             cash_value = self.latest_cash
             pnl_diff_label = ""
+            pnl_real_label = ""
             if event == "청산":
                 diff_val = None
+                entry_val = None
                 if trade is not None:
+                    entry_val = trade.get("entry_price")
                     diff_val = float(trade.get("exit_price", price)) - float(trade.get("entry_price", price))
-                elif entry_price is not None:
+                    pnl_val = trade.get("pnl")
+                    if pnl_val is not None:
+                        pnl_sign = "+" if pnl_val >= 0 else "-"
+                        pnl_real_label = f"\nPNL(실현손익): {pnl_sign}{abs(float(pnl_val)):,.0f}"
+                if diff_val is None and entry_price is not None:
+                    entry_val = entry_price
                     diff_val = float(price) - float(entry_price)
                 if diff_val is not None:
                     diff_sign = "+" if diff_val >= 0 else "-"
                     pnl_diff_label = f"\nPNL(가격차이): {diff_sign}{abs(diff_val):,.0f}"
+                if entry_val is None and entry_price is not None:
+                    entry_val = entry_price
+            event_title = event
+            reason_label = reason
+            if event == "ZONE 변경":
+                reason_label = "ZONE 전환"
+                if reason.startswith("ZONE ") and "->" in reason:
+                    event_title = f"ZONE 변경 {reason.replace('ZONE ', '')}"
             caption = (
-                f"{self.live_cfg.market} {event} | {ts_label} | 가격 {price:,.0f}\n"
-                f"ZONE: {zone_label}\n"
-                f"사유: {reason}{pnl_diff_label}\n"
-                f"포지션 밸류: {pos_value:,.0f} ({ratio:.1f}%) / 전체 자산 {total_equity:,.0f}"
-                f" / 현금 {cash_value:,.0f}"
+                f"{self.live_cfg.market} {event_title} | {ts_label} | 가격 {price:,.0f}\n"
+                f"{'' if event == 'ZONE 변경' else f'ZONE: {zone_label}\\n'}"
+                f"사유: {reason_label}{pnl_diff_label}{pnl_real_label}\n"
+                f"포지션 밸류: {pos_value:,.0f} ({ratio:.1f}%) / "
+                f"현금 {cash_value:,.0f} ({(cash_value / total_equity * 100.0) if total_equity > 0 else 0.0:.1f}%) / "
+                f"전체 자산 {total_equity:,.0f}"
             )
             thread = threading.Thread(
                 target=send_photo,
