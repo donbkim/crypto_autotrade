@@ -343,6 +343,28 @@ def _append_history(output_root: Path, row: dict) -> None:
     df.to_csv(path, mode="a", index=False, header=not path.exists())
 
 
+def _sync_recent_cache(
+    symbol: str,
+    live_cache_dir: Path,
+    backup_path: Path,
+    recent_cache_dir: Path,
+    *,
+    days: int = 30,
+) -> Path:
+    recent_cache_dir.mkdir(parents=True, exist_ok=True)
+    live_path = live_cache_dir / backup_path.name
+    source_path = live_path if live_path.exists() and live_path.stat().st_size > 0 else backup_path
+    df = pd.read_csv(source_path, parse_dates=["timestamp"])
+    if df.empty:
+        raise ValueError(f"{symbol} recent cache source is empty: {source_path}")
+    df = df.sort_values("timestamp")
+    cutoff = df["timestamp"].max() - pd.Timedelta(days=days)
+    df = df[df["timestamp"] >= cutoff]
+    out_path = recent_cache_dir / backup_path.name
+    df.to_csv(out_path, index=False)
+    return out_path
+
+
 def _build_trend(output_root: Path, symbol: str, limit: int = 5) -> str:
     path = output_root / "param_history.csv"
     if not path.exists():
@@ -583,11 +605,18 @@ def run_for_symbol(symbol: str, csv_path: str, output_root: Path) -> dict:
 
 def main() -> None:
     output_root = Path("outputs") / "dbband_V1" / "daily_opt"
-    targets = {
-        "BTC": "cache/KRWBTC_1m_2025-06-11_2026-01-11.csv",
-        "ETH": "cache/KRWETH_1m_2025-06-11_2026-01-11.csv",
-        "XRP": "cache/KRWXRP_1m_2025-06-11_2026-01-11.csv",
+    backup_paths = {
+        "BTC": Path("cache/KRWBTC_1m_2025-06-11_2026-01-11.csv"),
+        "ETH": Path("cache/KRWETH_1m_2025-06-11_2026-01-11.csv"),
+        "XRP": Path("cache/KRWXRP_1m_2025-06-11_2026-01-11.csv"),
     }
+    live_cache_dir = Path("outputs/live/cache")
+    recent_cache_dir = output_root / "recent_cache"
+    targets: Dict[str, str] = {}
+    for symbol, backup_path in backup_paths.items():
+        targets[symbol] = str(
+            _sync_recent_cache(symbol, live_cache_dir, backup_path, recent_cache_dir, days=30)
+        )
     target_env = os.environ.get("TARGET_SYMBOLS")
     if target_env:
         keep = {sym.strip().upper() for sym in target_env.split(",") if sym.strip()}

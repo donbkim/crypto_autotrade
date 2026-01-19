@@ -396,20 +396,7 @@ document.addEventListener('DOMContentLoaded', function () {{
             full_df['bb_lower'] = lower
         window_end = index_local[-1]
         min_window_start = window_end - pd.Timedelta(days=7)
-        if lots:
-            entry_times = []
-            for lot in lots:
-                ts = lot.entry_fill_time or lot.entry_signal_time
-                if isinstance(ts, pd.Timestamp):
-                    if ts.tzinfo is None:
-                        ts = ts.tz_localize('UTC')
-                    entry_times.append(ts.tz_convert('Asia/Seoul'))
-            if entry_times:
-                window_start = max(min(entry_times), min_window_start)
-            else:
-                window_start = min_window_start
-        else:
-            window_start = min_window_start
+        window_start = min_window_start
         visible_mask = (index_local >= window_start) & (index_local <= window_end)
         df = full_df.loc[visible_mask].copy()
         if df.empty:
@@ -821,6 +808,8 @@ document.addEventListener('DOMContentLoaded', function () {{
             except (TypeError, ValueError):
                 # fall back to using the most recent candle timestamp
                 entry_ts_local = last_index_local
+            if entry_ts_local < window_start or entry_ts_local > window_end:
+                continue
             lot_points_x_local.append(entry_ts_local)
             lot_points_y.append(lot.entry_price)
             lot_custom.append((lot.lot_id, float(lot.qty), float(lot.entry_price)))

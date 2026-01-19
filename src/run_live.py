@@ -728,7 +728,7 @@ def main(argv: Optional[list[str]] = None) -> int:
                     history_window_minutes,
                 )
                 if not store_df.empty:
-                    store_df = store_df[store_df.index >= store_df.index.max() - pd.Timedelta(days=120)]
+                    store_df = store_df[store_df.index >= store_df.index.max() - pd.Timedelta(days=30)]
                 minute_store[market] = store_df
                 daily_bands[market] = _compute_daily_bands(store_df)
                 store_df = _attach_daily_bands(store_df, daily_bands[market])
@@ -755,7 +755,7 @@ def main(argv: Optional[list[str]] = None) -> int:
                         history_window_minutes,
                     )
                     if not store_df.empty:
-                        store_df = store_df[store_df.index >= store_df.index.max() - pd.Timedelta(days=120)]
+                        store_df = store_df[store_df.index >= store_df.index.max() - pd.Timedelta(days=30)]
                     minute_store[extra_market] = store_df
                     daily_bands[extra_market] = _compute_daily_bands(store_df)
                     store_df = _attach_daily_bands(store_df, daily_bands[extra_market])
